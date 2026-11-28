@@ -20,6 +20,8 @@ const GOAL = 25;                             // richtige Antworten pro Tag
 const SIZES = [10, 25, 33, 50, 0];           // Blockgröße, 0 = alle
 const LEVELS = { 'B2': '#4ade80', 'B3': '#fde047', 'B4': '#f87171', 'Allg.': '#60a5fa' };
 const STREAKS = { 3: '🔥 Läuft, Daniel!', 5: '💪 Fünfer-Pack, sauber!', 10: '🧑‍🚒 Stark, 10 am Stück!', 20: '🏆 Maschine!' };
+// falsche Antworten je Block, nicht unbedingt in Folge
+const FAILS = { 3: '🤨 Was ist da denn los?', 5: '⏮️ Zurück auf Start!', 10: '🪑 Setzen, du Lusche! 6!' };
 const saveLocal = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) {} };
 
 function load() {
@@ -49,10 +51,10 @@ function dayStreak() {
   while (dayTotal(dayKey(back)).r >= GOAL) { n++; back++; }
   return n;
 }
-function toast(text) {
+function toast(text, cls = '') {
   let box = document.getElementById('toasts');
   if (!box) { box = el('div', { id: 'toasts' }); document.body.append(box); }
-  const t = el('div', { className: 'toast', textContent: text });
+  const t = el('div', { className: 'toast ' + cls, textContent: text });
   box.append(t); setTimeout(() => t.remove(), 2200);
 }
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -96,6 +98,7 @@ function pencilIcon() {
   path.setAttribute('d', 'M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z');
   svg.append(path); return svg;
 }
+const tags = c => el('div', { className: 'tags' }, badge(c.cat), levelBadge(c));
 function colored(node, id) { node.style.borderLeft = '8px solid ' + catColor(id); return node; }
 function badge(id) {
   const b = el('span', { className: 'badge' }, mdi(id), catName(id));
@@ -300,6 +303,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
     if (ok) { st.score++; st.streak++; st.best = Math.max(st.best, st.streak); }
     else { st.streak = 0; st.wrong.push(card); }
     if (ok && STREAKS[st.streak]) toast(STREAKS[st.streak]);
+    if (!ok && FAILS[st.wrong.length]) toast(FAILS[st.wrong.length], 'fail');
     if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
     buttons(btn('Weiter', () => session(queue, i + 1, st), 'main'));
   };
@@ -405,7 +409,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
   edit.append(pencilIcon());
   const bar = barNode(100 * (i + 1) / queue.length, 100 * i / queue.length);
   show(el('div', { className: 'progress' }, el('span', { textContent: st.practice ? 'Wiederholung' : `Fach ${box}` }), el('span', { textContent: `${i + 1} / ${queue.length}` })), bar,
-    el('div', { className: 'cardhead' }, el('div', {}, badge(card.cat), ' ', levelBadge(card)), edit),
+    el('div', { className: 'cardhead' }, tags(card), edit),
     card.img ? imageView(card.img) : null, colored(questionBox, card.cat), area, actions);
   guard = 'Abfrage wirklich abbrechen?';
 }
@@ -488,7 +492,7 @@ function cardList() {
   const text = c => [c.question, c.answer, ...(c.options || []).map(o => o.text), ...(c.items || []), ...(c.extra || []), ...(c.pairs || []).flat()].join(' ').toLowerCase();
   const draw = () => {
     const hits = cards().filter(c => text(c).includes(query.trim().toLowerCase()));
-    list.replaceChildren(...hits.map(c => colored(el('div', { className: 'box list', onclick: () => editCard(c) }, badge(c.cat), ' ', levelBadge(c),
+    list.replaceChildren(...hits.map(c => colored(el('div', { className: 'box list', onclick: () => editCard(c) }, tags(c),
       el('div', { textContent: c.question }),
       el('div', { className: 'small', textContent: `${TYPES[c.type]} · Fach ${prog(c).box}${c.img ? ' · 🖼️' : ''}` })), c.cat)),
       ...(hits.length ? [] : [el('p', { textContent: 'Keine Karten gefunden.' })]));
@@ -753,6 +757,7 @@ function data() {
   };
   show(el('h2', { textContent: 'Fragenverwaltung' }),
     btn('Karten bearbeiten', () => { filter = ''; go('cards'); }, 'wide main'),
+    excelBox(),
     importBox(),
     el('div', { className: 'box form' }, fields.map(f => f.node), btn('Speichern & synchronisieren', saveSettings, 'main'),
       el('p', { className: 'small status', textContent: syncText })),
@@ -781,17 +786,17 @@ function parseTable(text) {
 }
 const IMPORT_TYPES = { frei: 'free', freitext: 'free', auswahl: 'choice', ordnen: 'order', reihenfolge: 'order',
   'lückentext': 'gap', 'lückenwahl': 'gap', zuordnen: 'match' };
-function readImport(text) {
-  const rows = parseTable(text);
-  let col = { cat: 0, level: 1, type: 2, q: 3, answers: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }, start = 0;
-  const head = rows[0].map(h => h.trim().toLowerCase());
+const readImport = text => readRows(parseTable(text));
+function readRows(rows) {
+  let col = { cat: 0, level: 1, type: 2, q: 3, answers: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], img: 16, id: 17 }, start = 0;
+  const head = (rows[0] || []).map(h => h.trim().toLowerCase());
   const find = re => head.findIndex(h => re.test(h));
   if (find(/^kategorie/) >= 0 && find(/^frage$/) >= 0) {   // Kopfzeile mitkopiert: Spalten danach zuordnen
     col = { cat: find(/^kategorie/), level: find(/^niveau/), type: find(/typ/), q: find(/^frage$/),
-      answers: head.map((h, i) => /antwort/.test(h) ? i : -1).filter(i => i >= 0) };
+      answers: head.map((h, i) => /antwort/.test(h) ? i : -1).filter(i => i >= 0), img: find(/^bild/), id: find(/^id$/) };
     start = 1;
   }
-  const good = [], bad = [];
+  const good = [], bad = [], seen = new Set();
   rows.slice(start).forEach((r, n) => {
     if (r.every(c => !c.trim())) return;
     const get = i => (r[i] || '').trim();
@@ -824,28 +829,37 @@ function readImport(text) {
       if (answers.length < 2) return err('mind. 2 Antworten');
       card.items = answers;
     }
-    good.push({ cat, card });
+    const id = get(col.id), img = get(col.img);
+    if (id && !/^[a-z0-9]+$/.test(id)) return err('ID ungültig (für neue Karten leer lassen)');
+    if (id && seen.has(id)) return err('ID doppelt (für neue Karten leer lassen)');
+    if (id) seen.add(id);
+    good.push({ cat, card, id, img });
   });
   return { good, bad };
 }
-// Gleiche Frage in gleicher Kategorie: die importierte gewinnt, der Lernstand bleibt
+// Zuordnung über die ID, ohne ID über gleiche Frage in gleicher Kategorie. Der Lernstand bleibt.
 function applyImport(list) {
   const norm = t => t.trim().replace(/\s+/g, ' ').toLowerCase();
-  let added = 0, changed = 0;
-  for (const { cat, card } of list) {
+  let added = 0, changed = 0, deleted = 0;
+  const sig = k => JSON.stringify([k.cat, k.type, levelOf(k), k.question, k.img || '',
+    k.type === 'free' ? k.answer : k.type === 'choice' ? k.options.map(o => [o.text, !!o.ok])
+      : k.type === 'gap' ? [k.mode || 'bank', k.extra || []] : k.type === 'match' ? k.pairs : k.items]);
+  const claimed = new Set(list.map(x => x.id).filter(Boolean));  // per ID vergebene Karten nicht über die Frage treffen
+  for (const { cat, card, id } of list) {
+    let own = id ? db.cards.find(x => x.id === id) : null;
+    if (own && own.deleted) { deleted++; continue; }
     let c = cats().find(x => norm(x.name) === norm(cat));
     if (!c) { c = { id: uid(), name: cat, color: COLORS[cats().length % COLORS.length], updated: Date.now() }; db.categories.push(c); }
-    const own = db.cards.find(x => !x.deleted && x.cat === c.id && norm(x.question) === norm(card.question));
-    const sig = k => JSON.stringify([k.type, levelOf(k), k.question,
-      k.type === 'free' ? k.answer : k.type === 'choice' ? k.options.map(o => [o.text, !!o.ok])
-        : k.type === 'gap' ? [k.mode, k.extra] : k.type === 'match' ? k.pairs : k.items]);
-    const same = own && sig(own) === sig(card);
-    if (same) continue;
-    if (own) { delete own.answer; delete own.options; delete own.items; delete own.pairs; delete own.mode; delete own.extra; Object.assign(own, card, { updated: Date.now() }); changed++; }
-    else { db.cards.push({ id: uid(), cat: c.id, ...card, updated: Date.now() }); added++; }
+    if (!own) own = db.cards.find(x => !x.deleted && x.cat === c.id && !claimed.has(x.id) && norm(x.question) === norm(card.question));
+    const next = { ...card, cat: c.id, img: card.img || (own && own.img) || '' };
+    if (own) {
+      if (sig(own) === sig(next)) continue;
+      ['answer', 'options', 'items', 'pairs', 'mode', 'extra'].forEach(k => delete own[k]);
+      Object.assign(own, next, { updated: Date.now() }); changed++;
+    } else { db.cards.push({ id: id || uid(), ...next, updated: Date.now() }); added++; }
   }
   save();
-  return { added, changed };
+  return { added, changed, deleted };
 }
 function importBox() {
   const area = el('textarea', { placeholder: 'Zeilen in Excel kopieren und hier einfügen' });

@@ -95,3 +95,6 @@ input.right,input.wrong{background-repeat:no-repeat}
 .fix{color:var(--ok);font-weight:700}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;align-items:center}.pair .left{background:var(--card);border-radius:12px;padding:12px;overflow-wrap:anywhere}.pair .fix{grid-column:2}
 .swatches button{width:34px;height:34px}
+.tags{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin-bottom:6px;min-width:0}
+.tags .badge,.tags .level{display:inline-flex;align-items:center;margin:0;min-height:28px}
+.toast.fail{background:#b3261e;color:#fff}
