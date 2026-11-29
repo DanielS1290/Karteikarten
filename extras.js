@@ -79,6 +79,7 @@ function gapQuestion(card, area, questionBox) {
   if (board) area.append(board.pool);
   return () => {
     const given = board ? board.values() : slots.map(s => s.value);
+    if (given.every(v => !String(v || '').trim())) return null;
     const ok = solutions.map((s, i) => gapMatches(given[i], s));
     if (board) board.lock();
     slots.forEach((slot, i) => {
@@ -101,6 +102,7 @@ function matchQuestion(card, area) {
   area.append(...rows.map(r => r.node), board.pool);
   return () => {
     const given = board.values();
+    if (given.every(v => !String(v || '').trim())) return null;
     board.lock();
     const ok = rows.map((r, i) => given[i] === r.right);
     rows.forEach((r, i) => {
