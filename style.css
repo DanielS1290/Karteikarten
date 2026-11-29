@@ -98,3 +98,4 @@ input.right,input.wrong{background-repeat:no-repeat}
 .tags{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin-bottom:6px;min-width:0}
 .tags .badge,.tags .level{display:inline-flex;align-items:center;margin:0;min-height:28px}
 .toast.fail{background:#b3261e;color:#fff}
+.bad-note{color:var(--bad);margin:4px 0}.bad-note:empty{display:none}

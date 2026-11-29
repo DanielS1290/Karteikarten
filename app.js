@@ -758,11 +758,11 @@ function data() {
   show(el('h2', { textContent: 'Fragenverwaltung' }),
     btn('Karten bearbeiten', () => { filter = ''; go('cards'); }, 'wide main'),
     excelBox(),
+    el('div', { className: 'box form' }, el('p', { textContent: 'Backup: alle Karten und Lernstand als Datei.' }), btn('Exportieren', exportData, 'main')),
+    el('div', { className: 'box form' }, el('p', { textContent: 'Import führt zusammen. Bei Änderungen an derselben Karte gilt die neuere, auch beim Löschen.' }), file),
     importBox(),
     el('div', { className: 'box form' }, fields.map(f => f.node), btn('Speichern & synchronisieren', saveSettings, 'main'),
-      el('p', { className: 'small status', textContent: syncText })),
-    el('div', { className: 'box form' }, el('p', { textContent: 'Backup: alle Karten und Lernstand als Datei.' }), btn('Exportieren', exportData, 'main')),
-    el('div', { className: 'box form' }, el('p', { textContent: 'Import führt zusammen. Bei Änderungen an derselben Karte gilt die neuere, auch beim Löschen.' }), file));
+      el('p', { className: 'small status', textContent: syncText })));
 }
 
 /* ---------- Import aus Excel (kopieren und einfügen) ---------- */
@@ -958,9 +958,48 @@ async function sync(manual) {
 window.addEventListener('online', () => sync());
 document.addEventListener('visibilitychange', () => sync());
 
+/* ---------- Einrichtung beim ersten Start ---------- */
+function setup() {
+  document.body.classList.add('start');
+  const field = (label, value, type = 'text') => {
+    const i = el('input', { type, value: value || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+    return { i, node: el('label', {}, label, i) };
+  };
+  const owner = field('GitHub-Benutzername', settings.owner), repo = field('Privates Daten-Repository', settings.repo),
+    token = field('Token', '', 'password');
+  const note = el('p', { className: 'bad-note' });
+  const connect = btn('Verbinden', async () => {
+    const next = { owner: owner.i.value.trim(), repo: repo.i.value.trim(), token: token.i.value.trim() };
+    if (!next.owner || !next.repo || !next.token) return note.textContent = 'Bitte alle drei Felder ausfüllen.';
+    if (!navigator.onLine) return note.textContent = 'Keine Internetverbindung.';
+    const old = { owner: settings.owner, repo: settings.repo, token: settings.token };
+    connect.disabled = skip.disabled = true;
+    note.textContent = '';
+    connect.textContent = 'Prüfe …';
+    busy = true;                              // kein zweiter Abgleich währenddessen
+    Object.assign(settings, next);
+    try {
+      await syncOnce();                       // erst speichern, wenn der Zugriff klappt
+      saveLocal();
+      busy = false;
+      go('home');
+      sync();
+    } catch (e) {
+      Object.assign(settings, old);
+      busy = false;
+      connect.disabled = skip.disabled = false;
+      connect.textContent = 'Verbinden';
+      note.textContent = e instanceof TypeError ? 'Keine Verbindung zu GitHub. Bitte Eingaben und Internet prüfen.' : e.message;
+    }
+  }, 'wide main');
+  const skip = btn('Ohne Sync starten', () => go('home'), 'wide');
+  show(el('h1', { textContent: greeting() }),
+    el('p', { className: 'muted', textContent: 'Einmal mit GitHub verbinden, dann werden deine Karten geladen.' }),
+    el('div', { className: 'box form' }, owner.node, repo.node, token.node, note, connect, skip));
+}
+
 const NAVICONS = { home: 'home', learn: 'book', cats: 'folder', stats: 'chart' };
 document.querySelectorAll('nav button').forEach(b => { b.prepend(icon(NAVICONS[b.dataset.view])); b.onclick = () => go(b.dataset.view); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-go('home');
-sync();
+if (settings.token) { go('home'); sync(); } else setup();
