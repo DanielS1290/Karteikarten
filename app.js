@@ -966,7 +966,7 @@ function setup() {
     const i = el('input', { type, value: value || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
     return { i, node: el('label', {}, label, i) };
   };
-  const owner = field('GitHub-Benutzername', settings.owner), repo = field('Privates Daten-Repository', settings.repo),
+  const owner = field('Benutzername', settings.owner), repo = field('Repository', settings.repo),
     token = field('Token', '', 'password');
   const note = el('p', { className: 'bad-note' });
   const connect = btn('Verbinden', async () => {
