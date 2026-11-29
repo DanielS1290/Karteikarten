@@ -99,3 +99,8 @@ input.right,input.wrong{background-repeat:no-repeat}
 .tags .badge,.tags .level{display:inline-flex;align-items:center;margin:0;min-height:28px}
 .toast.fail{background:#b3261e;color:#fff}
 .bad-note{color:var(--bad);margin:4px 0}.bad-note:empty{display:none}
+.start .panel{display:flex;flex-direction:column;min-height:calc(100dvh - 24px)}
+.tiles.home{grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles.home .tile{align-items:center;text-align:center;padding:14px 4px}.tiles.home .tile strong{font-size:.95rem}
+.tiles.home .tile:first-child{grid-column:1/-1;background:var(--accent);padding:20px}.tiles.home .tile:first-child strong{font-size:1.3rem}.tiles.home .tile:first-child span{color:#fff}
+.foot{margin:auto 0 0;padding-top:24px;text-align:center}.foot .status:not(:empty)::before{content:" · "}

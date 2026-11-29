@@ -2,6 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
+const VERSION = '1.6';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -205,15 +206,15 @@ function home() {
     el('h1', { textContent: greeting() }),
     countdown() ? el('p', { className: 'muted', textContent: countdown() }) : null,
     goalBox(),
-    el('div', { className: 'tiles' },
+    el('div', { className: 'tiles home' },
       tile('book', 'Lernen', `${all.filter(isDue).length} fällig`, () => go('learn')),
-      tile('folder', 'Kategorien', `${cats().length} Wissensgebiete`, () => go('cats')),
+      tile('folder', 'Kategorien', `${cats().length} Gebiete`, () => go('cats')),
       tile('plus', 'Neue Karte', `${all.length} Karten`, () => { document.body.classList.remove('start'); editCard(null, {}, () => go('home')); }),
       tile('chart', 'Statistik', `${percentRight(all)} richtig`, () => go('stats'))),
     el('button', { type: 'button', className: 'manage', onclick: () => go('data') },
-      el('span', {}, el('strong', { textContent: 'Fragenverwaltung' }), el('span', { textContent: 'Importieren, exportieren, bearbeiten' })),
+      el('strong', { textContent: 'Fragenverwaltung' }),
       icon('gear')),
-    el('p', { className: 'small status', textContent: syncText })));
+    el('p', { className: 'small foot' }, el('span', { textContent: 'v' + VERSION }), el('span', { className: 'status', textContent: syncText }))));
   screen = 'home';
 }
 
