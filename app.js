@@ -749,7 +749,7 @@ function data() {
     const i = el('input', { type, value: settings[key] || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
     return { key, i, node: el('label', {}, label, i) };
   };
-  const fields = [field('GitHub-Benutzername', 'owner'),
+  const fields = [field('Benutzername', 'owner'),
     field('Privates Daten-Repository', 'repo'), field('Token', 'token', 'password')];
   const saveSettings = () => {
     fields.forEach(f => settings[f.key] = f.i.value.trim());
