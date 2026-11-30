@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.7';                       // bei jedem Bau hochzählen
+const VERSION = '1.8';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -231,6 +231,7 @@ function learn() {
     el('div', { className: 'chips' }, SIZES.map(n => btn(n || 'alle', () => { settings.block = n; saveLocal(); learn(); }, n === size ? 'on' : ''))),
     el('div', { className: 'small', textContent: 'Niveau' }),
     el('div', { className: 'chips' }, ['', ...Object.keys(LEVELS)].map(l => btn(l || 'alle', () => { levelFilter = l; learn(); }, levelFilter === l ? 'on' : ''))),
+    b('Fällige Karten', due, 'main'), b('Schwere Karten', hard), b('Alle üben', all),
     el('div', { className: 'cattiles' }, [{ id: '', name: 'Alle' }, ...cats()].map(c => {
       const b = btn('', () => { filter = c.id; learn(); }, filter === c.id ? 'on' : '');
       const color = c.id ? catColor(c.id) : '#3a3f47';
@@ -238,7 +239,6 @@ function learn() {
       b.style.background = color; b.style.color = c.id ? textOn(color) : '#fff';
       return b;
     })),
-    b('Fällige Karten', due, 'main'), b('Schwere Karten', hard), b('Alle üben', all),
     !all.length ? el('p', { textContent: 'Keine Karten für diese Auswahl.' }) : null);
   screen = 'learn';
 }
@@ -352,7 +352,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
       const ok = opts.every(x => x.b.classList.contains('sel') === x.o.ok);
       opts.forEach(x => {
         x.b.disabled = true;
-        if (x.o.ok) x.b.classList.add(...(x.b.classList.contains('sel') ? ['right'] : ['right', 'missed'])); else if (x.b.classList.contains('sel')) x.b.classList.add('wrong');
+        if (x.o.ok) x.b.classList.add('right'); else if (x.b.classList.contains('sel')) x.b.classList.add('wrong');
       });
       finish(ok);
     };
