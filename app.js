@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.8';                       // bei jedem Bau hochzählen
+const VERSION = '1.9';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -190,7 +190,7 @@ function goalBox() {
   const bar = barNode(100 * share, 0, hit ? 'hit' : share >= 0.5 ? 'half' : '');
   return el('div', { className: 'goal' },
     el('div', { className: 'progress' }, el('span', { textContent: hit ? 'Tagesziel ✅' : 'Tagesziel' }),
-      el('span', { textContent: `🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'}` })),
+      el('span', { textContent: streak ? `🔥 ${streak}-Tage-Serie` : '👎 keine Serie' })),
     bar,
     el('div', { className: 'progress' }, el('span', { textContent: hit ? 'Geschafft!' : `Noch ${GOAL - done} richtige` }),
       el('span', { textContent: `${done} / ${GOAL}` })));
@@ -231,7 +231,7 @@ function learn() {
     el('div', { className: 'chips' }, SIZES.map(n => btn(n || 'alle', () => { settings.block = n; saveLocal(); learn(); }, n === size ? 'on' : ''))),
     el('div', { className: 'small', textContent: 'Niveau' }),
     el('div', { className: 'chips' }, ['', ...Object.keys(LEVELS)].map(l => btn(l || 'alle', () => { levelFilter = l; learn(); }, levelFilter === l ? 'on' : ''))),
-    b('Fällige Karten', due, 'main'), b('Schwere Karten', hard), b('Alle üben', all),
+    el('div', { className: 'startbtns' }, b('Fällige Karten', due, 'main'), b('Schwere Karten', hard), b('Alle üben', all)),
     el('div', { className: 'cattiles' }, [{ id: '', name: 'Alle' }, ...cats()].map(c => {
       const b = btn('', () => { filter = c.id; learn(); }, filter === c.id ? 'on' : '');
       const color = c.id ? catColor(c.id) : '#3a3f47';
@@ -300,7 +300,21 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
   const area = el('div');
   const actions = el('div', { className: 'actions' });
   let answered = false;
-  const buttons = (main) => actions.replaceChildren(btn('Abbrechen', () => go('learn')), main);
+  const seen = st.seen = st.seen || [];     // beantwortete Karten zum Zurückblättern
+  const buttons = (main) => actions.replaceChildren(...[
+    seen.length ? btn('Zurück', () => review(seen.length - 1), 'prev') : null,
+    btn('Abbrechen', () => go('learn')), main].filter(Boolean));
+  const review = (k, here = [...main.children]) => {   // nur ansehen
+    const nav = el('div', { className: 'actions' },
+      k > 0 ? btn('Zurück', () => review(k - 1, here), 'prev') : null,
+      btn('Abbrechen', () => go('learn')),
+      btn('Weiter', () => {
+        if (k + 1 < seen.length) return review(k + 1, here);
+        show(here); guard = 'Abfrage wirklich abbrechen?';
+      }, 'main'));
+    show(el('div', { className: 'small', textContent: 'Rückblick – nur ansehen' }), seen[k], nav);
+    guard = 'Abfrage wirklich abbrechen?';
+  };
   const finish = ok => {                     // bewerten, Knopf wird zu „Weiter“
     if (ok === null) return;                 // nichts ausgewählt: nichts tun
     answered = true;
@@ -311,7 +325,11 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
     if (ok && STREAKS[st.streak]) toast(STREAKS[st.streak]);
     if (!ok && FAILS[st.wrong.length]) toast(FAILS[st.wrong.length], 'fail');
     if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
-    buttons(btn('Weiter', () => session(queue, i + 1, st), 'main'));
+    buttons(btn('Weiter', () => {
+      edit.hidden = true;
+      seen.push([...main.children].filter(n => n !== actions));
+      session(queue, i + 1, st);
+    }, 'main'));
   };
   let check;
   const questionBox = el('div', { className: 'box', textContent: card.question });
@@ -352,7 +370,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
       const ok = opts.every(x => x.b.classList.contains('sel') === x.o.ok);
       opts.forEach(x => {
         x.b.disabled = true;
-        if (x.o.ok) x.b.classList.add('right'); else if (x.b.classList.contains('sel')) x.b.classList.add('wrong');
+        if (x.o.ok) x.b.classList.add(...(x.b.classList.contains('sel') ? ['right'] : ['right', 'missed'])); else if (x.b.classList.contains('sel')) x.b.classList.add('wrong');
       });
       finish(ok);
     };
