@@ -124,7 +124,7 @@ function download(blob, name) {
 }
 
 async function exportExcel() {
-  const list = cards('').slice().sort((a, b) => catName(a.cat).localeCompare(catName(b.cat), 'de'));
+  const list = cards('', true).slice().sort((a, b) => catName(a.cat).localeCompare(catName(b.cat), 'de'));
   const images = [], found = new Set(), missing = [];
   for (const id of usedImages()) {
     const data = await imgGet(id);

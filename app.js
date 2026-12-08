@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.9';                       // bei jedem Bau hochzählen
+const VERSION = '1.10';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -61,7 +61,7 @@ function toast(text, cls = '') {
 }
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const cats = () => db.categories.filter(c => !c.deleted).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-const cards = (cat = filter) => db.cards.filter(c => !c.deleted && (!cat || c.cat === cat));
+const cards = (cat = filter, withHidden = false) => db.cards.filter(c => !c.deleted && (withHidden || !c.hidden) && (!cat || c.cat === cat));
 const catName = id => (db.categories.find(c => c.id === id) || {}).name || '–';
 const COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00d5e8', '#1e4fd8', '#e91eaa', '#8d5a3b', '#f5f5f5',
   '#8e24aa', '#a3e635', '#0f766e', '#7f1d1d', '#fda4af', '#6b7280', '#d4a017'];
@@ -295,7 +295,7 @@ function rate(card, ok) {
 function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0, wrong: [], practice: false }) {
   if (i >= queue.length) return finished(st);
   const card = db.cards.find(x => x.id === queue[i].id);
-  if (!card || card.deleted) return session(queue, i + 1, st);
+  if (!card || card.deleted || card.hidden) return session(queue, i + 1, st);
   const box = prog(card).box;
   const area = el('div');
   const actions = el('div', { className: 'actions' });
@@ -421,6 +421,19 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
   }
   buttons(btn('Prüfen', () => check(), 'main'));
 
+  // Ausblenden: 3 Sekunden Zeit zum Rückgängigmachen, danach geht es weiter
+  const hideRow = el('div', { className: 'hiderow' });
+  const hideButton = () => hideRow.replaceChildren(btn('Ausblenden', () => {
+    setHidden(card, true);
+    actions.style.display = 'none';
+    const fill = el('div'), timer = el('div', { className: 'bar countdown' }, fill);
+    const timeout = setTimeout(() => { if (main.contains(hideRow)) session(queue, i + 1, st); }, 3000);
+    hideRow.replaceChildren(el('div', { className: 'small', textContent: 'Karte ausgeblendet' }), timer,
+      btn('Rückgängig', () => { clearTimeout(timeout); setHidden(card, false); actions.style.display = ''; hideButton(); }, 'undo'));
+    requestAnimationFrame(() => requestAnimationFrame(() => fill.style.width = '0%'));
+  }, 'hide'));
+  hideButton();
+
   const edit = btn('', () => {
     const saved = [...main.children];
     editCard(card, { hideAnswers: true }, () => {
@@ -436,7 +449,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
   const bar = barNode(100 * (i + 1) / queue.length, 100 * i / queue.length);
   show(el('div', { className: 'progress' }, el('span', { textContent: st.practice ? 'Wiederholung' : `Fach ${box}` }), el('span', { textContent: `${i + 1} / ${queue.length}` })), bar,
     el('div', { className: 'cardhead' }, tags(card), edit),
-    card.img ? imageView(card.img) : null, colored(questionBox, card.cat), area, actions);
+    card.img ? imageView(card.img) : null, colored(questionBox, card.cat), area, actions, hideRow);
   guard = 'Abfrage wirklich abbrechen?';
 }
 
@@ -501,26 +514,33 @@ function renameCategory(id) {
   c.name = name; c.updated = Date.now(); save(); catEdit(id);
 }
 async function deleteCategory(id) {
-  const c = db.categories.find(x => x.id === id), n = cards(id).length;
+  const c = db.categories.find(x => x.id === id), n = cards(id, true).length;
   if (!confirm(n ? `Kategorie „${c.name}“ und ${n} Karten löschen?\nGilt auf allen Geräten. Vorher wird ein Backup gespeichert.` : `Kategorie „${c.name}“ löschen?`)) return;
   if (n) {
     try { await exportData(); } catch (e) { return alert('Backup fehlgeschlagen, es wurde nichts gelöscht.'); }
   }
   const now = Date.now();
-  cards(id).forEach(k => Object.assign(k, { deleted: true, updated: now }));
+  cards(id, true).forEach(k => Object.assign(k, { deleted: true, updated: now }));
   Object.assign(db.categories.find(x => x.id === id), { deleted: true, updated: now });
   if (filter === id) filter = '';
   save(); go('cats');
+}
+
+function setHidden(card, hidden) {
+  card = db.cards.find(x => x.id === card.id) || card;
+  if (hidden) card.hidden = true; else delete card.hidden;
+  card.updated = Date.now(); save();
 }
 
 function cardList() {
   const list = el('div');
   const text = c => [c.question, c.answer, ...(c.options || []).map(o => o.text), ...(c.items || []), ...(c.extra || []), ...(c.pairs || []).flat()].join(' ').toLowerCase();
   const draw = () => {
-    const hits = cards().filter(c => text(c).includes(query.trim().toLowerCase()));
-    list.replaceChildren(...hits.map(c => colored(el('div', { className: 'box list', onclick: () => editCard(c) }, tags(c),
+    const hits = cards(filter, true).filter(c => text(c).includes(query.trim().toLowerCase()));
+    list.replaceChildren(...hits.map(c => colored(el('div', { className: 'box list' + (c.hidden ? ' dim' : ''), onclick: () => editCard(c) }, tags(c),
       el('div', { textContent: c.question }),
-      el('div', { className: 'small', textContent: `${TYPES[c.type]} · Fach ${prog(c).box}${c.img ? ' · 🖼️' : ''}` })), c.cat)),
+      el('div', { className: 'small', textContent: `${TYPES[c.type]} · Fach ${prog(c).box}${c.img ? ' · 🖼️' : ''}${c.hidden ? ' · ausgeblendet' : ''}` }),
+      c.hidden ? btn('Einblenden', e => { e.stopPropagation(); setHidden(c, false); draw(); }, 'unhide') : null), c.cat)),
       ...(hits.length ? [] : [el('p', { textContent: 'Keine Karten gefunden.' })]));
   };
   const search = el('input', { type: 'search', placeholder: '🔍 Suchen', value: query, oninput: () => { query = search.value; draw(); } });
@@ -752,7 +772,7 @@ function merge(inc) {
     }
   }
   // Kategorien mit noch vorhandenen Karten dürfen nicht gelöscht bleiben
-  for (const c of db.categories) if (c.deleted && cards(c.id).length) { c.deleted = false; c.updated = Date.now(); }
+  for (const c of db.categories) if (c.deleted && cards(c.id, true).length) { c.deleted = false; c.updated = Date.now(); }
   persist();
   return { added, changed };
 }

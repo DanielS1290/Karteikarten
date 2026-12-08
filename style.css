@@ -108,3 +108,7 @@ input.right,input.wrong{background-repeat:no-repeat}
 .startbtns{margin:24px 0}
 .actions button.prev{margin-right:auto;min-width:0}
 @media(max-width:420px){.actions{gap:8px}.actions button{min-width:96px}}
+.box.dim{opacity:.5}.unhide{margin-top:8px}
+.hiderow{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0 12px}
+.hiderow button.hide{background:none;color:var(--muted);margin:0}
+.hiderow .countdown{width:100%;height:6px}.hiderow .countdown div{width:100%;height:100%;background:var(--accent);transition:width 3s linear}
