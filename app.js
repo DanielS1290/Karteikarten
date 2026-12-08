@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.10';                       // bei jedem Bau hochzählen
+const VERSION = '1.11';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -13,6 +13,7 @@ const SKEY = 'karteikarten.settings';       // nur lokal, nie im Export
 let settings = {};
 try { settings = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) {}
 if (!settings.repo) settings.repo = 'Karteikarte_data';
+if (settings.level === 'B4') settings.level = 'RS';
 let syncText = settings.token ? '' : 'Sync noch nicht eingerichtet';
 let db = load();
 let filter = '';                             // gewählte Kategorie, '' = alle
@@ -20,14 +21,20 @@ let query = '';                              // Suchbegriff
 let levelFilter = '';                        // Niveau beim Lernen, '' = alle
 const GOAL = 25;                             // richtige Antworten pro Tag
 const SIZES = [10, 25, 33, 50, 0];           // Blockgröße, 0 = alle
-const LEVELS = { 'B2': '#4ade80', 'B3': '#fde047', 'B4': '#f87171', 'Allg.': '#60a5fa' };
+const LEVELS = { 'B2': '#4ade80', 'B3': '#fde047', 'RS': '#f87171', 'Allg.': '#60a5fa' };
 const STREAKS = { 3: '🔥 Läuft, Daniel!', 5: '💪 Fünfer-Pack, sauber!', 10: '🧑‍🚒 Stark, 10 am Stück!', 20: '🏆 Maschine!' };
 // falsche Antworten je Block, nicht unbedingt in Folge
 const FAILS = { 3: '🤨 Was ist da denn los?', 5: '⏮️ Zurück auf Start!', 10: '🪑 Setzen, du Lusche! 6!' };
 const saveLocal = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) {} };
 
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.cards) return d; } catch (e) {}
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.cards) {
+      d.cards.forEach(c => { if (c.level === 'B4') { c.level = 'RS'; c.updated = Date.now(); } });   // Niveau B4 heißt jetzt RS
+      return d;
+    }
+  } catch (e) {}
   return { version: 1, categories: [], cards: [] };
 }
 function save() { persist(); scheduleSync(); }
@@ -37,7 +44,7 @@ function persist() {
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 if (!settings.dev) { settings.dev = uid(); saveLocal(); }
-const levelOf = c => Object.prototype.hasOwnProperty.call(LEVELS, c.level) ? c.level : 'Allg.';
+const levelOf = c => Object.prototype.hasOwnProperty.call(LEVELS, c.level) ? c.level : c.level === 'B4' ? 'RS' : 'Allg.';
 function levelBadge(c) {
   const b = el('span', { className: 'level', textContent: levelOf(c) });
   b.style.color = b.style.borderColor = LEVELS[levelOf(c)];
@@ -702,10 +709,21 @@ function stats() {
     el('div', { className: 'box list' }, [1, 2, 3, 4, 5].map(n => {
       const count = all.filter(c => prog(c).box === n).length;
       const pct = all.length ? Math.round(100 * count / all.length) : 0;
-      return el('div', { className: 'boxrow' }, el('span', { textContent: `Fach ${n}` }), barNode(pct),
+      return el('div', { className: 'boxrow tap', onclick: () => boxList(n) }, el('span', { textContent: `Fach ${n}` }), barNode(pct),
         el('span', { textContent: `${count} · ${pct} %` }));
     })));
   screen = 'stats';
+}
+
+function boxList(n) {
+  const hits = cards('', true).filter(c => prog(c).box === n);
+  show(el('h2', { textContent: `Fach ${n} · ${hits.length} Karten` }),
+    ...hits.map(c => colored(el('div', { className: 'box list' + (c.hidden ? ' dim' : ''), onclick: () => editCard(c, {}, () => boxList(n)) }, tags(c),
+      el('div', { textContent: c.question }),
+      el('div', { className: 'small', textContent: `${TYPES[c.type]}${c.hidden ? ' · ausgeblendet' : ''}` })), c.cat)),
+    ...(hits.length ? [] : [el('p', { textContent: 'Keine Karten in diesem Fach.' })]));
+  screen = 'box';
+  back = () => stats();
 }
 
 /* ---------- Export / Import ---------- */
@@ -849,7 +867,7 @@ function readRows(rows) {
     const line = n + start + 1, cat = get(col.cat), question = get(col.q);
     const type = IMPORT_TYPES[get(col.type).toLowerCase()];
     const lv = get(col.level).toLowerCase();
-    const level = !lv || lv.startsWith('allg') ? 'Allg.' : Object.keys(LEVELS).find(k => k.toLowerCase() === lv);
+    const level = !lv || lv.startsWith('allg') ? 'Allg.' : Object.keys(LEVELS).find(k => k.toLowerCase() === (lv === 'b4' ? 'rs' : lv));
     const answers = col.answers.map(get).filter(Boolean);
     const err = text => bad.push(`Zeile ${line}: ${text}`);
     if (!cat) return err('Kategorie fehlt');

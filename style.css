@@ -112,3 +112,5 @@ input.right,input.wrong{background-repeat:no-repeat}
 .hiderow{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0 12px}
 .hiderow button.hide{background:none;color:var(--muted);margin:0}
 .hiderow .countdown{width:100%;height:6px}.hiderow .countdown div{width:100%;height:100%;background:var(--accent);transition:width 3s linear}
+
+.boxrow.tap{cursor:pointer}
