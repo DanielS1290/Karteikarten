@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.11';                       // bei jedem Bau hochzählen
+const VERSION = '1.12';                       // bei jedem Bau hochzählen
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -14,6 +14,7 @@ let settings = {};
 try { settings = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) {}
 if (!settings.repo) settings.repo = 'Karteikarte_data';
 if (settings.level === 'B4') settings.level = 'RS';
+if (settings.level && !['B2', 'B3', 'RS'].includes(settings.level)) settings.level = 'B2';
 let syncText = settings.token ? '' : 'Sync noch nicht eingerichtet';
 let db = load();
 let filter = '';                             // gewählte Kategorie, '' = alle
@@ -21,7 +22,7 @@ let query = '';                              // Suchbegriff
 let levelFilter = '';                        // Niveau beim Lernen, '' = alle
 const GOAL = 25;                             // richtige Antworten pro Tag
 const SIZES = [10, 25, 33, 50, 0];           // Blockgröße, 0 = alle
-const LEVELS = { 'B2': '#4ade80', 'B3': '#fde047', 'RS': '#f87171', 'Allg.': '#60a5fa' };
+const LEVELS = { 'B2': '#4ade80', 'B3': '#fde047', 'RS': '#f87171' };
 const STREAKS = { 3: '🔥 Läuft, Daniel!', 5: '💪 Fünfer-Pack, sauber!', 10: '🧑‍🚒 Stark, 10 am Stück!', 20: '🏆 Maschine!' };
 // falsche Antworten je Block, nicht unbedingt in Folge
 const FAILS = { 3: '🤨 Was ist da denn los?', 5: '⏮️ Zurück auf Start!', 10: '🪑 Setzen, du Lusche! 6!' };
@@ -31,7 +32,11 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && d.cards) {
-      d.cards.forEach(c => { if (c.level === 'B4') { c.level = 'RS'; c.updated = Date.now(); } });   // Niveau B4 heißt jetzt RS
+      const guide = new Set((d.categories || []).filter(k => /^führungsvorgang/i.test(k.name || '')).map(k => k.id));
+      d.cards.forEach(c => {                    // B4 heißt jetzt RS; Allg. gibt es nicht mehr (Führungsvorgang -> B3, sonst B2)
+        if (c.level === 'B4') { c.level = 'RS'; c.updated = Date.now(); }
+        else if (!['B2', 'B3', 'RS'].includes(c.level)) { c.level = guide.has(c.cat) ? 'B3' : 'B2'; c.updated = Date.now(); }
+      });
       return d;
     }
   } catch (e) {}
@@ -44,7 +49,7 @@ function persist() {
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 if (!settings.dev) { settings.dev = uid(); saveLocal(); }
-const levelOf = c => Object.prototype.hasOwnProperty.call(LEVELS, c.level) ? c.level : c.level === 'B4' ? 'RS' : 'Allg.';
+const levelOf = c => Object.prototype.hasOwnProperty.call(LEVELS, c.level) ? c.level : c.level === 'B4' ? 'RS' : 'B2';
 function levelBadge(c) {
   const b = el('span', { className: 'level', textContent: levelOf(c) });
   b.style.color = b.style.borderColor = LEVELS[levelOf(c)];
@@ -194,7 +199,8 @@ function barNode(pct, from = 0, cls = '') {
 function goalBox() {
   const done = dayTotal(dayKey()).r, hit = done >= GOAL, streak = dayStreak();
   const share = Math.min(1, done / GOAL);
-  const bar = barNode(100 * share, 0, hit ? 'hit' : share >= 0.5 ? 'half' : '');
+  const bar = barNode(100 * share, 0);
+  if (share > 0) Object.assign(bar.firstChild.style, { background: 'linear-gradient(90deg,#ef4444,#eab308,#22c55e)', backgroundSize: `${100 / share}% 100%` });
   return el('div', { className: 'goal' },
     el('div', { className: 'progress' }, el('span', { textContent: hit ? 'Tagesziel ✅' : 'Tagesziel' }),
       el('span', { textContent: streak ? `🔥 ${streak}-Tage-Serie` : '👎 keine Serie' })),
@@ -220,7 +226,6 @@ function home() {
       tile('plus', 'Neue Karte', `${all.length} Karten`, () => { document.body.classList.remove('start'); editCard(null, {}, () => go('home')); }),
       tile('chart', 'Statistik', `${percentRight(all)} richtig`, () => go('stats'))),
     el('button', { type: 'button', className: 'manage', onclick: () => go('data') },
-      el('strong', { textContent: 'Fragenverwaltung' }),
       icon('gear')),
     el('p', { className: 'small foot' }, el('span', { textContent: 'v' + VERSION }), el('span', { className: 'status', textContent: syncText }))));
   screen = 'home';
@@ -312,6 +317,8 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
     seen.length ? btn('Zurück', () => review(seen.length - 1), 'prev') : null,
     btn('Abbrechen', () => go('learn')), main].filter(Boolean));
   const review = (k, here = [...main.children]) => {   // nur ansehen
+    const pen = btn('', () => editCard(st.seenCards[k], { hideAnswers: true }, () => review(k, here)), 'pencil');
+    pen.setAttribute('aria-label', 'Karte bearbeiten'); pen.append(pencilIcon());
     const nav = el('div', { className: 'actions' },
       k > 0 ? btn('Zurück', () => review(k - 1, here), 'prev') : null,
       btn('Abbrechen', () => go('learn')),
@@ -319,7 +326,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
         if (k + 1 < seen.length) return review(k + 1, here);
         show(here); guard = 'Abfrage wirklich abbrechen?';
       }, 'main'));
-    show(el('div', { className: 'small', textContent: 'Rückblick – nur ansehen' }), seen[k], nav);
+    show(el('div', { className: 'cardhead' }, el('div', { className: 'small', textContent: 'Rückblick – nur ansehen' }), pen), seen[k], nav);
     guard = 'Abfrage wirklich abbrechen?';
   };
   const finish = ok => {                     // bewerten, Knopf wird zu „Weiter“
@@ -335,6 +342,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
     buttons(btn('Weiter', () => {
       edit.hidden = true;
       seen.push([...main.children].filter(n => n !== actions));
+      (st.seenCards = st.seenCards || []).push(card);
       session(queue, i + 1, st);
     }, 'main'));
   };
@@ -564,7 +572,7 @@ function editCard(card, preset = {}, done = cardList) {
   const cat = catSelect(card ? card.cat : preset.cat || filter || cats()[0].id, false);
   const type = el('select', {}, Object.entries(TYPES).map(([v, t]) => el('option', { value: v, textContent: t })));
   type.value = card ? card.type : preset.type || 'free';
-  let level = card ? levelOf(card) : preset.level || settings.level || 'Allg.';
+  let level = card ? levelOf(card) : preset.level || settings.level || 'B2';
   const levels = el('div', { className: 'chips' });
   const drawLevels = () => levels.replaceChildren(...Object.entries(LEVELS).map(([name, color]) => {
     const b = btn(name, () => { level = name; drawLevels(); levels.dispatchEvent(new Event('change', { bubbles: true })); }, name === level ? 'on' : '');
@@ -867,7 +875,7 @@ function readRows(rows) {
     const line = n + start + 1, cat = get(col.cat), question = get(col.q);
     const type = IMPORT_TYPES[get(col.type).toLowerCase()];
     const lv = get(col.level).toLowerCase();
-    const level = !lv || lv.startsWith('allg') ? 'Allg.' : Object.keys(LEVELS).find(k => k.toLowerCase() === (lv === 'b4' ? 'rs' : lv));
+    const level = !lv || lv.startsWith('allg') ? 'B2' : Object.keys(LEVELS).find(k => k.toLowerCase() === (lv === 'b4' ? 'rs' : lv));
     const answers = col.answers.map(get).filter(Boolean);
     const err = text => bad.push(`Zeile ${line}: ${text}`);
     if (!cat) return err('Kategorie fehlt');
