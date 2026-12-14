@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '1.12';                       // bei jedem Bau hochzählen
+const VERSION = '26.12.13-1';                 // yy.mm.tt-x, bei jedem Bau anpassen (x = Bau des Tages)
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
@@ -227,7 +227,7 @@ function home() {
       tile('chart', 'Statistik', `${percentRight(all)} richtig`, () => go('stats'))),
     el('button', { type: 'button', className: 'manage', onclick: () => go('data') },
       icon('gear')),
-    el('p', { className: 'small foot' }, el('span', { textContent: 'v' + VERSION }), el('span', { className: 'status', textContent: syncText }))));
+    el('p', { className: 'small foot' }, el('span', { textContent: VERSION }), el('span', { className: 'status', textContent: syncText }))));
   screen = 'home';
 }
 
@@ -347,7 +347,7 @@ function session(queue, i = 0, st = { answered: 0, score: 0, streak: 0, best: 0,
     }, 'main'));
   };
   let check;
-  const questionBox = el('div', { className: 'box', textContent: card.question });
+  const questionBox = el('div', { className: 'box qbox', textContent: card.question });
 
   if (card.type === 'free') {
     const nums = numbers(card.answer);
@@ -592,6 +592,7 @@ function editCard(card, preset = {}, done = cardList) {
   mode.onchange = () => extraBox.hidden = mode.value !== 'bank';
   mode.onchange();
   const pairs = el('textarea', { value: card && card.pairs ? card.pairs.map(p => p.join(' = ')).join('\n') : '' });
+  const fixedBox = el('input', { type: 'checkbox', checked: !!(card && card.fixed) });
   const picture = imageField(card && card.img);
   const rows = el('div');
   const addRow = (o = { text: '', ok: false }) => {
@@ -608,7 +609,7 @@ function editCard(card, preset = {}, done = cardList) {
     choice: el('div', {}, 'Antworten (Haken = richtig)', rows, btn('+ Antwort', () => addRow())),
     order: el('div', {}, 'Schritte in richtiger Reihenfolge (je Zeile einer)', items),
     gap: el('div', {}, el('p', { className: 'small', textContent: 'Lücken im Fragetext in [eckige Klammern] setzen. Alternativen: [TF|Truppführer]' }), 'Art', mode, extraBox),
-    match: el('div', {}, 'Paare (je Zeile: links = rechts)', pairs)
+    match: el('div', {}, 'Paare (je Zeile: links = rechts)', pairs, el('label', { className: 'row' }, fixedBox, el('span', { textContent: 'Linke Felder in fester Reihenfolge lassen' })))
   };
   const qLabel = el('span', { textContent: 'Frage' });
   const qField = el('div', {}, qLabel, q);
@@ -641,7 +642,7 @@ function editCard(card, preset = {}, done = cardList) {
     } else if (data.type === 'match') {
       const list = parsePairs(pairs.value.split('\n').filter(l => l.trim()));
       if (list.length < 2 || list.some(p => !p || !p[0] || !p[1])) return alert('Mindestens 2 Zeilen im Format links = rechts.');
-      data.pairs = list;
+      data.pairs = list; data.fixed = fixedBox.checked;
     } else {
       data.items = items.value.split('\n').map(s => s.trim()).filter(Boolean);
       if (data.items.length < 2) return alert('Mindestens 2 Zeilen.');
@@ -857,7 +858,7 @@ function parseTable(text) {
   return rows;
 }
 const IMPORT_TYPES = { frei: 'free', freitext: 'free', auswahl: 'choice', ordnen: 'order', reihenfolge: 'order',
-  'lückentext': 'gap', 'lückenwahl': 'gap', zuordnen: 'match' };
+  'lückentext': 'gap', 'lückenwahl': 'gap', zuordnen: 'match', 'zuordnen fest': 'match' };
 const readImport = text => readRows(parseTable(text));
 function readRows(rows) {
   let col = { cat: 0, level: 1, type: 2, q: 3, answers: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], img: 16, id: 17 }, start = 0;
@@ -896,7 +897,7 @@ function readRows(rows) {
     } else if (type === 'match') {
       const list = parsePairs(answers);
       if (list.length < 2 || list.some(p => !p || !p[0] || !p[1])) return err('mind. 2 Paare als links=rechts');
-      card.pairs = list;
+      card.pairs = list; card.fixed = /fest/.test(get(col.type).toLowerCase());
     } else {
       if (answers.length < 2) return err('mind. 2 Antworten');
       card.items = answers;
@@ -915,7 +916,7 @@ function applyImport(list) {
   let added = 0, changed = 0, deleted = 0;
   const sig = k => JSON.stringify([k.cat, k.type, levelOf(k), k.question, k.img || '',
     k.type === 'free' ? k.answer : k.type === 'choice' ? k.options.map(o => [o.text, !!o.ok])
-      : k.type === 'gap' ? [k.mode || 'bank', k.extra || []] : k.type === 'match' ? k.pairs : k.items]);
+      : k.type === 'gap' ? [k.mode || 'bank', k.extra || []] : k.type === 'match' ? [k.pairs, !!k.fixed] : k.items]);
   const claimed = new Set(list.map(x => x.id).filter(Boolean));  // per ID vergebene Karten nicht über die Frage treffen
   for (const { cat, card, id } of list) {
     let own = id ? db.cards.find(x => x.id === id) : null;
@@ -926,7 +927,7 @@ function applyImport(list) {
     const next = { ...card, cat: c.id, img: card.img || (own && own.img) || '' };
     if (own) {
       if (sig(own) === sig(next)) continue;
-      ['answer', 'options', 'items', 'pairs', 'mode', 'extra'].forEach(k => delete own[k]);
+      ['answer', 'options', 'items', 'pairs', 'fixed', 'mode', 'extra'].forEach(k => delete own[k]);
       Object.assign(own, next, { updated: Date.now() }); changed++;
     } else { db.cards.push({ id: id || uid(), ...next, updated: Date.now() }); added++; }
   }

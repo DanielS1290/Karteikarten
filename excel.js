@@ -59,7 +59,7 @@ function xlsxBlob(rows, widths) {
   const sheet = `${head}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>` +
     `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" style="1" customWidth="1"/>`).join('')}</cols>` +
     `<sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((t, c) => cell(t, r, c)).join('')}</row>`).join('')}</sheetData>` +
-    `<dataValidations count="2">${list('B', Object.keys(LEVELS).join(','))}${list('C', 'Freitext,Auswahl,Reihenfolge,Lückentext,Lückenwahl,Zuordnen')}</dataValidations></worksheet>`;
+    `<dataValidations count="2">${list('B', Object.keys(LEVELS).join(','))}${list('C', 'Freitext,Auswahl,Reihenfolge,Lückentext,Lückenwahl,Zuordnen,Zuordnen fest')}</dataValidations></worksheet>`;
   const styles = `${head}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders>' +
     '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf xfId="0"/>' +
@@ -110,7 +110,7 @@ async function readXlsx(file) {
 
 /* ---------- Export ---------- */
 const TYPE_NAMES = c => c.type === 'gap' ? (c.mode === 'type' ? 'Lückentext' : 'Lückenwahl')
-  : { free: 'Freitext', choice: 'Auswahl', order: 'Reihenfolge', match: 'Zuordnen' }[c.type];
+  : { free: 'Freitext', choice: 'Auswahl', order: 'Reihenfolge', match: c.fixed ? 'Zuordnen fest' : 'Zuordnen' }[c.type];
 const answersOf = c => c.type === 'free' ? [c.answer]
   : c.type === 'choice' ? c.options.map(o => (o.ok ? '*' : '') + o.text)
   : c.type === 'order' ? c.items

@@ -114,3 +114,4 @@ input.right,input.wrong{background-repeat:no-repeat}
 .hiderow .countdown{width:100%;height:6px}.hiderow .countdown div{width:100%;height:100%;background:var(--accent);transition:width 3s linear}
 
 .boxrow.tap{cursor:pointer}
+.qbox{text-align:center}

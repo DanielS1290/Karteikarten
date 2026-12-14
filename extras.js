@@ -93,7 +93,7 @@ function gapQuestion(card, area, questionBox) {
 
 function matchQuestion(card, area) {
   const slots = [];
-  const rows = shuffle(card.pairs).map(([left, right]) => {
+  const rows = (card.fixed ? card.pairs.slice() : shuffle(card.pairs)).map(([left, right]) => {
     const slot = el('div', { className: 'slot' });
     slots.push(slot);
     return { right, slot, node: el('div', { className: 'pair' }, el('div', { className: 'left', textContent: left }), slot) };
