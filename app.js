@@ -2,7 +2,7 @@
 // ===== Hier anpassen =====
 const EXAM_DATE = '2027-10-01';              // Prüfungstag (Jahr-Monat-Tag)
 const EXAM_NAME = 'B4 Auswahl';
-const VERSION = '26.12.13-1';                 // yy.mm.tt-x, bei jedem Bau anpassen (x = Bau des Tages)
+const VERSION = '26.12.22-1';                 // yy.mm.tt-x, bei jedem Bau anpassen (x = Bau des Tages)
 // =========================
 const KEY = 'karteikarten.v1';
 const DAYS = [0, 0, 2, 4, 9, 21];            // Wartezeit je Fach 1..5
